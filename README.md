@@ -292,6 +292,16 @@ machine: `GET /capabilities`, `GET /templates`, `POST /validate`,
 127.0.0.1 by default. Keep it that way unless you know why you are
 changing it, because build can write files where it is told to.
 
+## Teach your agent
+
+There is a skill for agents in `skills/agentcad/SKILL.md`. Give it to
+your agent (Grok, Muse, or any harness that reads skills) and it
+covers setup, the build workflow, copying objects from photos, and
+what every error code means and how to fix it. If your agent does not
+read skills, paste the file into its instructions instead. The short
+version it teaches: read `capabilities` first, start from a template,
+validate, build, read `report.json`, fix the named part, rebuild.
+
 ## Using it from Python
 
 ```python
