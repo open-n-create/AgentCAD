@@ -68,12 +68,19 @@ def apply_rot_transpose(m: tuple[Vec, Vec, Vec], v: Vec) -> Vec:
 class Mesh:
     vertices: list[Vec] = field(default_factory=list)
     triangles: list[tuple[int, int, int]] = field(default_factory=list)
+    # Optional per-triangle colour as (r, g, b) floats 0..1, or None.
+    face_colors: list[tuple[float, float, float] | None] = field(
+        default_factory=list)
 
     def add_mesh(self, other: "Mesh") -> None:
         base = len(self.vertices)
         self.vertices.extend(other.vertices)
         self.triangles.extend((a + base, b + base, c + base)
                                for a, b, c in other.triangles)
+        colors = list(other.face_colors)
+        if len(colors) < len(other.triangles):
+            colors.extend([None] * (len(other.triangles) - len(colors)))
+        self.face_colors.extend(colors[:len(other.triangles)])
 
     def bbox(self) -> tuple[Vec, Vec]:
         xs = [v[0] for v in self.vertices]
@@ -130,9 +137,53 @@ class _Builder:
         self.tri(a, c, d)
 
 
+def part_scale(part: dict) -> Vec:
+    scale = part.get("scale", (1, 1, 1))
+    if isinstance(scale, (int, float)):
+        return (float(scale),) * 3  # type: ignore[return-value]
+    return tuple(float(v) for v in scale)  # type: ignore[return-value]
+
+
 def _transform(part: dict, local: Vec) -> Vec:
+    scale = part_scale(part)
+    scaled = (local[0] * scale[0], local[1] * scale[1],
+              local[2] * scale[2])
     m = rotation_matrix(tuple(part.get("rotation_deg", (0, 0, 0))))
-    return _add(apply_rot(m, local), tuple(part.get("position", (0, 0, 0))))
+    return _add(apply_rot(m, scaled), tuple(part.get("position", (0, 0, 0))))
+
+
+def compose_rotation_deg(outer: Vec, inner: Vec) -> Vec:
+    """Euler XYZ degrees for applying inner rotation then outer."""
+    mo = rotation_matrix(outer)
+    mi = rotation_matrix(inner)
+    # R = Mo * Mi, rows of R are Mo rows applied to Mi columns.
+    r = tuple(tuple(sum(mo[i][k] * mi[k][j] for k in range(3))
+                    for j in range(3)) for i in range(3))
+    # R = Rz * Ry * Rx, so R[2][0] = -sin(ry).
+    ry = math.asin(max(-1.0, min(1.0, -r[2][0])))
+    if abs(math.cos(ry)) > 1e-6:
+        rx = math.atan2(r[2][1], r[2][2])
+        rz = math.atan2(r[1][0], r[0][0])
+    else:
+        rx = math.atan2(-r[1][2], r[1][1])
+        rz = 0.0
+    return (math.degrees(rx), math.degrees(ry), math.degrees(rz))
+
+
+def parse_color(value: object) -> tuple[float, float, float] | None:
+    """'#rrggbb' or [r, g, b] 0..255 (or 0..1) to (r, g, b) floats."""
+    if isinstance(value, str) and len(value) == 7 and value[0] == "#":
+        try:
+            return tuple(int(value[i:i + 2], 16) / 255.0
+                         for i in (1, 3, 5))  # type: ignore[return-value]
+        except ValueError:
+            return None
+    if isinstance(value, (list, tuple)) and len(value) == 3:
+        vals = [float(v) for v in value]
+        if max(vals) > 1.0:
+            vals = [v / 255.0 for v in vals]
+        return (vals[0], vals[1], vals[2])
+    return None
 
 
 def _box_mesh(part: dict) -> Mesh:
@@ -368,26 +419,75 @@ def expand_parts(parts: list[dict]) -> list[dict]:
     expanded: list[dict] = []
     for part in parts:
         repeat = part.get("repeat")
+        copies: list[dict] = []
         if not isinstance(repeat, dict):
-            expanded.append(part)
-            continue
-        count = int(repeat.get("count", 1))
-        spacing = repeat.get("spacing", (0, 0, 0))
-        base = tuple(part.get("position", (0, 0, 0)))
-        for i in range(count):
-            copy = {k: v for k, v in part.items() if k != "repeat"}
-            copy["name"] = f"{part.get('name', 'part')}-{i + 1}" if count > 1 \
-                else part.get("name", "part")
-            copy["position"] = [base[j] + float(spacing[j]) * i
-                                for j in range(3)]
+            copies.append(dict(part))
+        else:
+            count = int(repeat.get("count", 1))
+            spacing = repeat.get("spacing", (0, 0, 0))
+            base = tuple(part.get("position", (0, 0, 0)))
+            step_deg = float(repeat.get("step_deg", 0) or 0)
+            axis = str(repeat.get("axis", "z")).lower()
+            axis_i = "xyz".index(axis) if axis in ("x", "y", "z") else 2
+            center = tuple(repeat.get("center", (0, 0, 0)))
+            for i in range(count):
+                copy = {k: v for k, v in part.items() if k != "repeat"}
+                copy["name"] = f"{part.get('name', 'part')}-{i + 1}" \
+                    if count > 1 else part.get("name", "part")
+                pos = [base[j] + float(spacing[j]) * i for j in range(3)]
+                if step_deg:
+                    # Polar array: rotate the copy around an axis through
+                    # center, and turn the part itself by the same step.
+                    ang = math.radians(step_deg * i)
+                    u, v = (axis_i + 1) % 3, (axis_i + 2) % 3
+                    du, dv = pos[u] - center[u], pos[v] - center[v]
+                    pos[u] = center[u] + du * math.cos(ang) \
+                        - dv * math.sin(ang)
+                    pos[v] = center[v] + du * math.sin(ang) \
+                        + dv * math.cos(ang)
+                    rot = list(copy.get("rotation_deg", (0, 0, 0)))
+                    rot[axis_i] = float(rot[axis_i]) + step_deg * i
+                    copy["rotation_deg"] = rot
+                copy["position"] = pos
+                copies.append(copy)
+        for copy in copies:
+            mirror = copy.pop("mirror", None)
             expanded.append(copy)
+            if mirror in ("x", "y", "z"):
+                # A mirrored twin across the named plane through origin.
+                twin = dict(copy)
+                twin["name"] = f"{copy.get('name', 'part')}-mirror"
+                axis_i = "xyz".index(mirror)
+                pos = list(copy.get("position", (0, 0, 0)))
+                pos[axis_i] = -float(pos[axis_i])
+                twin["position"] = pos
+                scale = list(part_scale(copy))
+                scale[axis_i] = -scale[axis_i]
+                twin["scale"] = scale
+                expanded.append(twin)
     return expanded
 
 SHAPES = tuple(_BUILDERS)
 
+# Extra shapes register themselves here at import time (see advanced.py).
+_EXTRA_BUILDERS: dict = {}
+_EXTRA_SDF: dict = {}
+
 
 def part_mesh(part: dict) -> Mesh:
-    return _BUILDERS[part["shape"]](part)
+    builder = _BUILDERS.get(part["shape"]) or _EXTRA_BUILDERS[part["shape"]]
+    mesh = builder(part)
+    scale = part_scale(part)
+    if scale[0] * scale[1] * scale[2] < 0:
+        # Mirrored part: flip winding back so normals point outward.
+        mesh.triangles = [(a, c, b) for a, b, c in mesh.triangles]
+    color = parse_color(part.get("color"))
+    if color is not None:
+        mesh.face_colors = [color] * len(mesh.triangles)
+    elif len(mesh.face_colors) < len(mesh.triangles):
+        mesh.face_colors.extend(
+            [None] * (len(mesh.triangles) - len(mesh.face_colors)))
+    return mesh
 
 
 def part_bbox(part: dict) -> tuple[Vec, Vec]:
@@ -462,6 +562,8 @@ def _sdf_local(part: dict, p: Vec) -> float:
         # line through (sx,-sz) direction (-2sx, 2sz); distance:
         hyp = ((z + sz) * sx + (x - sx) * sz) / math.hypot(sx, sz)
         return max(-z - sz, -x - sx, hyp, abs(y) - sy)
+    if shape in _EXTRA_SDF:
+        return _EXTRA_SDF[shape](part, p)
     raise ValueError(f"unknown shape {shape!r}")
 
 
@@ -470,20 +572,54 @@ def _prepare(parts: list[dict]) -> list[tuple]:
              tuple(part.get("position", (0, 0, 0)))) for part in parts]
 
 
+def _smooth_min(a: float, b: float, k: float) -> float:
+    """Polynomial smooth minimum. Blends two solids with a fillet-like
+    neck of radius about k where they meet."""
+    if k <= 0:
+        return min(a, b)
+    h = max(0.0, min(1.0, 0.5 + 0.5 * (b - a) / k))
+    return b * (1 - h) + a * h - k * h * (1 - h)
+
+
+def part_sdf(part: dict, m: tuple, pos: Vec, point: Vec) -> float:
+    """Signed distance to one part, with scale and modifiers applied.
+
+    Modifiers (all in mm, all optional):
+    - rounding: grows the part and rounds every edge by this radius.
+    - offset: grows (positive) or shrinks (negative) the part.
+    - hollow: turns a solid into a shell of this wall thickness,
+      keeping the outer surface where it was.
+    """
+    local = apply_rot_transpose(m, _sub(point, pos))
+    scale = part_scale(part)
+    if scale != (1.0, 1.0, 1.0):
+        local = (local[0] / scale[0], local[1] / scale[1],
+                 local[2] / scale[2])
+        d = _sdf_local(part, local) * min(abs(s) for s in scale)
+    else:
+        d = _sdf_local(part, local)
+    d -= float(part.get("rounding", 0) or 0)
+    d -= float(part.get("offset", 0) or 0)
+    hollow = float(part.get("hollow", 0) or 0)
+    if hollow > 0:
+        d = abs(d + hollow / 2) - hollow / 2
+    return d
+
+
 def _sdf_prepared(prepared: list[tuple], point: Vec) -> float:
     result: float | None = None
     for part, m, pos in prepared:
-        local = apply_rot_transpose(m, _sub(point, pos))
-        d = _sdf_local(part, local)
+        d = part_sdf(part, m, pos, point)
         op = part.get("op", "add")
+        smooth = float(part.get("smooth", 0) or 0)
         if result is None:
             result = d if op == "add" else float("inf")
         elif op == "add":
-            result = min(result, d)
+            result = _smooth_min(result, d, smooth)
         elif op == "subtract":
-            result = max(result, -d)
+            result = -_smooth_min(-result, d, smooth)
         elif op == "intersect":
-            result = max(result, d)
+            result = -_smooth_min(-result, -d, smooth)
     return result if result is not None else float("inf")
 
 
@@ -507,9 +643,17 @@ def csg_mesh(parts: list[dict], resolution_mm: float) -> Mesh:
         for i in range(3):
             lo[i] = min(lo[i], plo[i])
             hi[i] = max(hi[i], phi[i])
-    pad = resolution_mm * 1.5
-    lo = [v - pad for v in lo]
-    hi = [v + pad for v in hi]
+    grow = max((abs(float(p.get("rounding", 0) or 0))
+                + abs(float(p.get("offset", 0) or 0))
+                + float(p.get("smooth", 0) or 0) for p in parts),
+               default=0.0)
+    pad = resolution_mm * 1.5 + grow
+    # Offset the sample grid by a fraction of a cell. Grid nodes landing
+    # exactly on a flat surface (a sweep along an axis, text cells)
+    # produce degenerate triangles and open edges.
+    jitter = (0.317, 0.211, 0.173)
+    lo = [lo[i] - pad - jitter[i] * resolution_mm for i in range(3)]
+    hi = [hi[i] + pad for i in range(3)]
     counts = [max(2, math.ceil((hi[i] - lo[i]) / resolution_mm) + 1)
               for i in range(3)]
     nx, ny, nz = counts
@@ -595,13 +739,38 @@ def csg_mesh(parts: list[dict], resolution_mm: float) -> Mesh:
                         if _dot(normal, _sub(centroid, inside_centroid)) < 0:
                             tri = (tri[0], tri[2], tri[1])
                         mesh.triangles.append(tri)
+    colored = [(p, m, pos) for (p, m, pos) in prepared
+               if p.get("op", "add") == "add"
+               and parse_color(p.get("color")) is not None]
+    if colored:
+        # Colour each face by the coloured part whose surface is nearest.
+        for tri in mesh.triangles:
+            centroid = _scale(_add(_add(mesh.vertices[tri[0]],
+                                         mesh.vertices[tri[1]]),
+                                   mesh.vertices[tri[2]]), 1 / 3)
+            best = min(colored,
+                       key=lambda pm: abs(part_sdf(pm[0], pm[1], pm[2],
+                                                   centroid)))
+            mesh.face_colors.append(parse_color(best[0].get("color")))
+    else:
+        mesh.face_colors = [None] * len(mesh.triangles)
     return mesh
+
+
+def _needs_csg(parts: list[dict]) -> bool:
+    for p in parts:
+        if p.get("op", "add") != "add":
+            return True
+        if any(float(p.get(k, 0) or 0) for k in
+               ("rounding", "offset", "hollow", "smooth")):
+            return True
+    return False
 
 
 def build_mesh(parts: list[dict], resolution_mm: float | None = None) -> tuple[Mesh, str]:
     """Returns (mesh, method) where method is 'analytic' or 'sdf-csg'."""
     parts = expand_parts(parts)
-    if any(p.get("op", "add") != "add" for p in parts):
+    if _needs_csg(parts):
         if resolution_mm is None:
             lo = [float("inf")] * 3
             hi = [float("-inf")] * 3
@@ -619,3 +788,9 @@ def build_mesh(parts: list[dict], resolution_mm: float | None = None) -> tuple[M
     for part in parts:
         mesh.add_mesh(part_mesh(part))
     return mesh, "analytic"
+
+
+# Register the advanced shapes (ellipsoid, sweep, text, gear, ...).
+from . import advanced as _advanced  # noqa: E402
+
+_advanced.register()

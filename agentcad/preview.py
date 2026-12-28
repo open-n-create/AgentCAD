@@ -83,22 +83,67 @@ def preview_metadata(mesh: Mesh) -> dict:
                     "photo shape before printing."}
 
 
+def _iso_panel(mesh: Mesh, ox: float, oy: float, panel: float) -> list[str]:
+    """Shaded isometric view. Triangles are depth sorted and shaded by
+    how much they face the light, using part colours when present.
+    Large meshes are stride sampled so the SVG stays small."""
+    import math
+
+    cos30, sin30 = math.cos(math.radians(30)), 0.5
+
+    def project(v):
+        return ((v[0] - v[1]) * cos30,
+                (v[0] + v[1]) * sin30 - v[2],
+                v[0] + v[1] + v[2])
+
+    stride = max(1, len(mesh.triangles) // 5000)
+    drawn = []
+    light = (-0.4, -0.6, 0.8)
+    for n in range(0, len(mesh.triangles), stride):
+        tri = mesh.triangles[n]
+        points = [project(mesh.vertices[i]) for i in tri]
+        normal = mesh.triangle_normal(tri)
+        shade = 0.35 + 0.65 * max(
+            0.0, normal[0] * light[0] + normal[1] * light[1]
+            + normal[2] * light[2])
+        color = mesh.face_colors[n] if n < len(mesh.face_colors) \
+            else None
+        base = color or (0.3, 0.6, 1.0)
+        fill = "#%02x%02x%02x" % tuple(
+            max(0, min(255, round(c * shade * 255))) for c in base)
+        drawn.append((sum(p[2] for p in points) / 3, points, fill))
+    xs = [p[0] for _, points, _ in drawn for p in points]
+    ys = [p[1] for _, points, _ in drawn for p in points]
+    scale = panel / max(max(xs) - min(xs), max(ys) - min(ys), 1e-9)
+    cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    out = [f'<text x="{ox}" y="{oy - 6}" fill="#9cf" '
+           f'font-family="sans-serif" font-size="12">iso</text>']
+    for _, points, fill in sorted(drawn, key=lambda d: d[0]):
+        coords = " ".join(
+            f"{ox + panel / 2 + (p[0] - cx) * scale:.1f},"
+            f"{oy + panel / 2 + (p[1] - cy) * scale:.1f}"
+            for p in points)
+        out.append(f'<polygon points="{coords}" fill="{fill}"/>')
+    return out
+
+
 def write_preview_svg(mesh: Mesh, path: str, name: str = "agentcad") -> None:
     """Silhouette SVG (occupancy runs, not every triangle) so the file
-    stays small even for fine CSG meshes."""
+    stays small even for fine CSG meshes, plus a shaded iso view."""
     panel = 260
     margin = 30
-    width = panel * 3 + margin * 4
+    width = panel * 4 + margin * 5
     height = panel + margin * 2 + 24
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" '
         f'height="{height}" viewBox="0 0 {width} {height}">',
         f'<rect width="{width}" height="{height}" fill="#111"/>',
         f'<text x="{margin}" y="20" fill="#eee" font-family="sans-serif" '
-        f'font-size="14">AgentCAD preview: {name} (mm, orthographic silhouettes)</text>',
+        f'font-size="14">AgentCAD preview: {name} (mm)</text>',
     ]
+    parts.extend(_iso_panel(mesh, margin, margin + 24, panel))
     cols, rows = 96, 96
-    for n, view in enumerate(VIEWS):
+    for n, view in enumerate(VIEWS, start=1):
         polys = _project(mesh, view)
         grid, meta = _occupancy(polys, cols=cols, rows=rows)
         ox = margin + n * (panel + margin)

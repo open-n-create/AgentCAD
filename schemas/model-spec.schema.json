@@ -2,25 +2,129 @@
   "$defs": {
     "part": {
       "properties": {
+        "chamfer": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "pattern": "^=",
+              "type": "string"
+            }
+          ]
+        },
+        "closed": {
+          "type": "boolean"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            }
+          ]
+        },
+        "depth": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "pattern": "^=",
+              "type": "string"
+            }
+          ]
+        },
+        "file": {
+          "minLength": 1,
+          "type": "string"
+        },
         "height": {
-          "exclusiveMinimum": 0,
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "pattern": "^=",
+              "type": "string"
+            }
+          ]
+        },
+        "hollow": {
+          "minimum": 0,
           "type": "number"
         },
         "inner_radius": {
-          "exclusiveMinimum": 0,
-          "type": "number"
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "pattern": "^=",
+              "type": "string"
+            }
+          ]
         },
         "major_radius": {
-          "exclusiveMinimum": 0,
-          "type": "number"
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "pattern": "^=",
+              "type": "string"
+            }
+          ]
+        },
+        "material": {
+          "type": "string"
         },
         "minor_radius": {
-          "exclusiveMinimum": 0,
-          "type": "number"
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "pattern": "^=",
+              "type": "string"
+            }
+          ]
+        },
+        "mirror": {
+          "enum": [
+            "x",
+            "y",
+            "z"
+          ]
         },
         "name": {
           "minLength": 1,
           "type": "string"
+        },
+        "offset": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "pattern": "^=",
+              "type": "string"
+            }
+          ]
         },
         "op": {
           "default": "add",
@@ -31,16 +135,77 @@
           ]
         },
         "outer_radius": {
-          "exclusiveMinimum": 0,
-          "type": "number"
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "pattern": "^=",
+              "type": "string"
+            }
+          ]
+        },
+        "path": {
+          "items": {
+            "$ref": "#/$defs/vec3"
+          },
+          "minItems": 2,
+          "type": "array"
+        },
+        "pitch": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "pattern": "^=",
+              "type": "string"
+            }
+          ]
+        },
+        "points": {
+          "items": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 2,
+            "type": "array"
+          },
+          "minItems": 3,
+          "type": "array"
         },
         "position": {
-          "$ref": "#/$defs/vec3",
-          "description": "part centre, mm, Z-up"
+          "$ref": "#/$defs/vec3"
+        },
+        "profile": {
+          "items": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "minItems": 2,
+          "type": "array"
+        },
+        "radii": {
+          "$ref": "#/$defs/vec3"
         },
         "radius": {
-          "exclusiveMinimum": 0,
-          "type": "number"
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "pattern": "^=",
+              "type": "string"
+            }
+          ]
         },
         "radius_bottom": {
           "minimum": 0,
@@ -52,6 +217,16 @@
         },
         "repeat": {
           "properties": {
+            "axis": {
+              "enum": [
+                "x",
+                "y",
+                "z"
+              ]
+            },
+            "center": {
+              "$ref": "#/$defs/vec3"
+            },
             "count": {
               "maximum": 100,
               "minimum": 1,
@@ -59,17 +234,82 @@
             },
             "spacing": {
               "$ref": "#/$defs/vec3"
+            },
+            "step_deg": {
+              "type": "number"
             }
           },
           "required": [
-            "count",
-            "spacing"
+            "count"
           ],
           "type": "object"
         },
         "rotation_deg": {
-          "$ref": "#/$defs/vec3",
-          "description": "Euler XYZ degrees"
+          "$ref": "#/$defs/vec3"
+        },
+        "rounding": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "scale": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/vec3"
+            }
+          ]
+        },
+        "scale_top": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "pattern": "^=",
+              "type": "string"
+            }
+          ]
+        },
+        "sections": {
+          "items": {
+            "properties": {
+              "points": {
+                "items": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              "radius": {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              "size": {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "z": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "z"
+            ],
+            "type": "object"
+          },
+          "minItems": 2,
+          "type": "array"
         },
         "segments": {
           "maximum": 256,
@@ -88,11 +328,75 @@
             "wedge",
             "tube",
             "hex_prism",
-            "pyramid"
+            "pyramid",
+            "ellipsoid",
+            "polygon_prism",
+            "extrusion",
+            "revolve",
+            "loft",
+            "sweep",
+            "helix",
+            "spring",
+            "thread",
+            "gear",
+            "text",
+            "convex_hull",
+            "chamfered_box",
+            "mesh"
           ]
         },
         "size": {
           "$ref": "#/$defs/vec3"
+        },
+        "smooth": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "teeth": {
+          "maximum": 200,
+          "minimum": 4,
+          "type": "integer"
+        },
+        "text": {
+          "maxLength": 40,
+          "minLength": 1,
+          "type": "string"
+        },
+        "tooth_depth": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "pattern": "^=",
+              "type": "string"
+            }
+          ]
+        },
+        "turns": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "pattern": "^=",
+              "type": "string"
+            }
+          ]
+        },
+        "wire_radius": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "pattern": "^=",
+              "type": "string"
+            }
+          ]
         }
       },
       "required": [
@@ -103,7 +407,15 @@
     },
     "vec3": {
       "items": {
-        "type": "number"
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "pattern": "^=",
+            "type": "string"
+          }
+        ]
       },
       "maxItems": 3,
       "minItems": 3,
@@ -111,13 +423,127 @@
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Parts in millimetres (or the stated units), Z up. Run agentcad capabilities for examples of every shape.",
   "properties": {
+    "assembly": {
+      "items": {
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "component": {
+            "type": "string"
+          },
+          "material": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "position": {
+            "$ref": "#/$defs/vec3"
+          },
+          "repeat": {
+            "properties": {
+              "count": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "spacing": {
+                "$ref": "#/$defs/vec3"
+              }
+            },
+            "required": [
+              "count"
+            ],
+            "type": "object"
+          },
+          "rotation_deg": {
+            "$ref": "#/$defs/vec3"
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "$ref": "#/$defs/vec3"
+              }
+            ]
+          }
+        },
+        "required": [
+          "component"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "checks": {
+      "items": {
+        "properties": {
+          "a": {
+            "type": "string"
+          },
+          "b": {
+            "type": "string"
+          },
+          "min_mm": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "type": {
+            "enum": [
+              "clearance"
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "a",
+          "b",
+          "min_mm"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "components": {
+      "additionalProperties": {
+        "properties": {
+          "parts": {
+            "items": {
+              "$ref": "#/$defs/part"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "parts"
+        ],
+        "type": "object"
+      },
+      "type": "object"
+    },
     "dimension_tolerance_mm": {
       "default": 0.5,
       "type": "number"
     },
     "expected_dimensions_mm": {
       "$ref": "#/$defs/vec3"
+    },
+    "formats": {
+      "items": {
+        "enum": [
+          "stl",
+          "obj",
+          "3mf",
+          "glb",
+          "ply"
+        ]
+      },
+      "minItems": 1,
+      "type": "array"
     },
     "material": {
       "properties": {
@@ -129,11 +555,21 @@
           "exclusiveMinimum": 0,
           "type": "number"
         },
+        "metallic": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
         "name": {
           "type": "string"
         },
         "price_per_kg": {
           "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "roughness": {
+          "maximum": 1,
+          "minimum": 0,
           "type": "number"
         }
       },
@@ -142,11 +578,24 @@
     "name": {
       "type": "string"
     },
+    "parameters": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "pattern": "^=",
+            "type": "string"
+          }
+        ]
+      },
+      "type": "object"
+    },
     "parts": {
       "items": {
         "$ref": "#/$defs/part"
       },
-      "minItems": 1,
       "type": "array"
     },
     "printer": {
@@ -166,13 +615,15 @@
       "type": "object"
     },
     "reference": {
-      "$ref": "photo-reference.schema.json"
+      "type": "object"
     },
     "resolution_mm": {
-      "description": "CSG surface resolution; smaller is finer and slower",
       "maximum": 5,
       "minimum": 0.1,
       "type": "number"
+    },
+    "split_components": {
+      "type": "boolean"
     },
     "target": {
       "default": "print",
@@ -182,12 +633,16 @@
       ]
     },
     "units": {
-      "const": "mm"
+      "default": "mm",
+      "enum": [
+        "cm",
+        "in",
+        "inch",
+        "m",
+        "mm"
+      ]
     }
   },
-  "required": [
-    "parts"
-  ],
   "title": "AgentCAD model spec",
   "type": "object"
 }

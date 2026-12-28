@@ -1,0 +1,45 @@
+{
+  "name": "gear",
+  "units": "mm",
+  "target": "print",
+  "resolution_mm": 0.8,
+  "parts": [
+    {
+      "name": "teeth",
+      "op": "add",
+      "shape": "gear",
+      "teeth": 14,
+      "radius": 22,
+      "height": 8,
+      "position": [
+        0,
+        0,
+        4
+      ]
+    },
+    {
+      "name": "hub",
+      "op": "add",
+      "shape": "cylinder",
+      "radius": 9,
+      "height": 12,
+      "position": [
+        0,
+        0,
+        6
+      ]
+    },
+    {
+      "name": "shaft-hole",
+      "op": "subtract",
+      "shape": "cylinder",
+      "radius": 3.1,
+      "height": 20,
+      "position": [
+        0,
+        0,
+        6
+      ]
+    }
+  ]
+}

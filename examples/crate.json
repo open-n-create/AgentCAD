@@ -1,0 +1,80 @@
+{
+  "name": "crate",
+  "units": "mm",
+  "target": "game",
+  "formats": [
+    "glb",
+    "obj"
+  ],
+  "parts": [
+    {
+      "name": "body",
+      "op": "add",
+      "shape": "chamfered_box",
+      "size": [
+        60,
+        60,
+        60
+      ],
+      "chamfer": 4,
+      "position": [
+        0,
+        0,
+        30
+      ],
+      "color": "#8a5a33",
+      "material": "WOOD"
+    },
+    {
+      "name": "band-front",
+      "op": "add",
+      "shape": "box",
+      "size": [
+        62,
+        4,
+        10
+      ],
+      "position": [
+        0,
+        -30,
+        30
+      ],
+      "color": "#5d3d22"
+    },
+    {
+      "name": "band-back",
+      "op": "add",
+      "shape": "box",
+      "size": [
+        62,
+        4,
+        10
+      ],
+      "position": [
+        0,
+        30,
+        30
+      ],
+      "color": "#5d3d22"
+    },
+    {
+      "name": "label",
+      "op": "add",
+      "shape": "text",
+      "text": "FRAGILE",
+      "height": 10,
+      "depth": 2,
+      "rotation_deg": [
+        90,
+        0,
+        0
+      ],
+      "position": [
+        0,
+        -31,
+        46
+      ],
+      "color": "#f2e3c6"
+    }
+  ]
+}

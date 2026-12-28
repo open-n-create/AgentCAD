@@ -1,0 +1,130 @@
+{
+  "name": "cart",
+  "units": "mm",
+  "target": "print",
+  "parameters": {
+    "wheel_x": 42,
+    "wheel_y": 30
+  },
+  "components": {
+    "wheel": {
+      "parts": [
+        {
+          "name": "tyre",
+          "op": "add",
+          "shape": "torus",
+          "major_radius": 11,
+          "minor_radius": 4,
+          "rotation_deg": [
+            90,
+            0,
+            0
+          ],
+          "position": [
+            0,
+            0,
+            15
+          ],
+          "color": "#222222"
+        },
+        {
+          "name": "hub",
+          "op": "add",
+          "shape": "cylinder",
+          "radius": 5,
+          "height": 7,
+          "rotation_deg": [
+            90,
+            0,
+            0
+          ],
+          "position": [
+            0,
+            0,
+            15
+          ],
+          "color": "#c0c6cc"
+        }
+      ]
+    }
+  },
+  "assembly": [
+    {
+      "name": "wheel-front",
+      "component": "wheel",
+      "position": [
+        "=wheel_x",
+        "=wheel_y",
+        0
+      ],
+      "repeat": {
+        "count": 2,
+        "spacing": [
+          0,
+          "=-2 * wheel_y",
+          0
+        ]
+      }
+    },
+    {
+      "name": "wheel-back",
+      "component": "wheel",
+      "position": [
+        "=-wheel_x",
+        "=wheel_y",
+        0
+      ],
+      "repeat": {
+        "count": 2,
+        "spacing": [
+          0,
+          "=-2 * wheel_y",
+          0
+        ]
+      }
+    }
+  ],
+  "parts": [
+    {
+      "name": "deck",
+      "op": "add",
+      "shape": "rounded_box",
+      "size": [
+        110,
+        72,
+        8
+      ],
+      "radius": 3,
+      "position": [
+        0,
+        0,
+        34
+      ],
+      "color": "#2e7d6b"
+    },
+    {
+      "name": "handle",
+      "op": "add",
+      "shape": "sweep",
+      "path": [
+        [
+          -52,
+          0,
+          38
+        ],
+        [
+          -66,
+          0,
+          62
+        ],
+        [
+          -52,
+          0,
+          86
+        ]
+      ],
+      "radius": 4,
+      "color": "#c0c6cc"
+    }
+  ]
+}

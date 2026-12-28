@@ -336,9 +336,247 @@ class TestNewFeatures(unittest.TestCase):
     def test_templates_build(self):
         from agentcad import get_template, list_templates
         self.assertEqual(list_templates(),
-                         ["bracket", "enclosure", "knob", "spacer"])
+                         ["bolt", "bracket", "cart", "crate",
+                          "enclosure", "gear", "knob", "pipe", "sign",
+                          "spacer", "spring", "vase"])
         for name in ("bracket", "knob", "spacer"):
             report, _ = build_report(get_template(name))
             self.assertTrue(report["ok"], (name, report["issues"]))
         # Enclosure is CSG and slower; check the spec at least.
         self.assertEqual(validate_spec(get_template("enclosure")), [])
+
+
+class TestEverything(unittest.TestCase):
+    """0.3: agents can do everything, or at least a lot more."""
+
+    def test_advanced_shapes_watertight(self):
+        from agentcad.capabilities import SHAPE_EXAMPLES
+        from agentcad.geometry import part_mesh
+        for shape, example in SHAPE_EXAMPLES.items():
+            if shape == "mesh":
+                continue
+            stats = mesh_stats(part_mesh(dict(example)))
+            self.assertTrue(stats["watertight"], (shape, stats))
+            self.assertGreater(stats["volume_mm3"], 0, shape)
+
+    def test_capabilities_cover_every_shape(self):
+        from agentcad import capabilities
+        from agentcad.geometry import SHAPES
+        caps = capabilities()
+        self.assertEqual(sorted(caps["shapes"]), sorted(SHAPES))
+        for shape in SHAPES:
+            self.assertIn("example", caps["shapes"][shape])
+
+    def test_gear_text_sweep_csg(self):
+        spec = {"name": "mix", "resolution_mm": 1.0, "parts": [
+            {"name": "gear", "shape": "gear", "teeth": 10,
+             "radius": 18, "height": 6, "position": [0, 0, 3]},
+            {"name": "hole", "op": "subtract", "shape": "cylinder",
+             "radius": 3, "height": 20, "position": [0, 0, 3]},
+        ]}
+        report, _ = build_report(spec)
+        self.assertTrue(report["ok"], report["issues"])
+        self.assertTrue(report["stats"]["watertight"])
+
+    def test_smooth_hollow_rounding(self):
+        spec = {"name": "blob", "resolution_mm": 1.2, "parts": [
+            {"name": "base", "shape": "box", "size": [34, 24, 10],
+             "position": [0, 0, 5], "rounding": 2},
+            {"name": "dome", "shape": "sphere", "radius": 10,
+             "position": [12, 0, 10], "smooth": 5},
+        ]}
+        report, _ = build_report(spec)
+        self.assertTrue(report["ok"], report["issues"])
+        hollow = {"name": "shell", "resolution_mm": 1.2, "parts": [
+            {"name": "ball", "shape": "sphere", "radius": 14,
+             "position": [0, 0, 14], "hollow": 3}]}
+        report, _ = build_report(hollow)
+        self.assertTrue(report["ok"], report["issues"])
+        self.assertLess(report["stats"]["volume_mm3"], 7000)
+
+    def test_parameters_and_units(self):
+        spec = {"name": "param", "units": "cm",
+                "parameters": {"w": 6, "half": "=w / 2"},
+                "parts": [{"name": "a", "shape": "box",
+                           "size": ["=w", "=half", 1],
+                           "position": [0, 0, 0.5]}]}
+        report, _ = build_report(spec)
+        self.assertTrue(report["ok"], report["issues"])
+        self.assertEqual(report["stats"]["dimensions_mm"],
+                         [60, 30, 10])
+        bad = {"parameters": {"w": 6}, "parts": [
+            {"name": "a", "shape": "box", "size": ["=nope", 4, 4],
+             "position": [0, 0, 2]}]}
+        report, _ = build_report(bad)
+        self.assertFalse(report["ok"])
+        self.assertIn("PARAMETER_INVALID",
+                      {i["code"] for i in report["issues"]})
+
+    def test_assembly_and_bom(self):
+        from agentcad import get_template
+        report, _ = build_report(get_template("cart"))
+        self.assertTrue(report["ok"], report["issues"])
+        self.assertEqual(len(report["assembly"]), 4)
+        names = [p["name"] for p in report["stats"]["parts"]]
+        self.assertIn("wheel-front-1/tyre", names)
+        self.assertIn("deck", names)
+
+    def test_polar_repeat_and_mirror(self):
+        spec = {"name": "array", "parts": [
+            {"name": "hub", "shape": "cylinder", "radius": 6,
+             "height": 6, "position": [0, 0, 3]},
+            {"name": "spoke", "shape": "box", "size": [16, 4, 4],
+             "position": [14, 0, 3],
+             "repeat": {"count": 6, "step_deg": 60, "axis": "z",
+                        "center": [0, 0, 0]}},
+            {"name": "foot", "shape": "box", "size": [8, 8, 4],
+             "position": [20, 20, 2], "mirror": "x"},
+        ]}
+        report, _ = build_report(spec)
+        self.assertTrue(report["ok"], report["issues"])
+        names = [p["name"] for p in report["stats"]["parts"]]
+        self.assertIn("spoke-6", names)
+        self.assertIn("foot-mirror", names)
+
+    def test_clearance_check(self):
+        spec = {"name": "gap", "parts": [
+            box("a", (20, 20, 10), (-14, 0, 5)),
+            box("b", (20, 20, 10), (14, 0, 5)),
+        ], "checks": [{"type": "clearance", "a": "a", "b": "b",
+                       "min_mm": 12}]}
+        report, _ = build_report(spec)
+        self.assertFalse(report["ok"])
+        self.assertIn("CLEARANCE_TOO_SMALL",
+                      {i["code"] for i in report["issues"]})
+
+    def test_glb_ply_obj_colors(self):
+        from agentcad.export import read_stl, write_glb, \
+            write_obj_with_materials, write_ply
+        spec = {"name": "crate", "target": "game", "parts": [
+            {"name": "a", "shape": "box", "size": [20, 10, 10],
+             "position": [0, 0, 5], "color": "#e33f2e"}]}
+        report, mesh = build_report(spec)
+        self.assertTrue(report["ok"], report["issues"])
+        with tempfile.TemporaryDirectory() as tmp:
+            glb = os.path.join(tmp, "m.glb")
+            write_glb(mesh, glb)
+            data = open(glb, "rb").read()
+            magic, version, total = struct.unpack_from("<III", data, 0)
+            self.assertEqual((magic, version, total),
+                             (0x46546C67, 2, len(data)))
+            jlen, _ = struct.unpack_from("<II", data, 12)
+            gltf = json.loads(data[20:20 + jlen])
+            self.assertIn("COLOR_0",
+                          gltf["meshes"][0]["primitives"][0]
+                          ["attributes"])
+            ply = os.path.join(tmp, "m.ply")
+            write_ply(mesh, ply)
+            self.assertEqual(len(read_stl(ply).triangles),
+                             len(mesh.triangles))
+            obj = os.path.join(tmp, "m.obj")
+            mtl = write_obj_with_materials(mesh, obj)
+            self.assertTrue(os.path.exists(mtl))
+            self.assertEqual(main(["inspect", obj]), 0)
+            self.assertEqual(main(["inspect", ply]), 0)
+
+    def test_imported_mesh_part(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            stl = os.path.join(tmp, "imported.stl")
+            mesh, _ = build_mesh([box("src", (16, 16, 8), (0, 0, 4))])
+            write_stl(mesh, stl)
+            spec = {"name": "reuse", "resolution_mm": 1.2, "parts": [
+                {"name": "imported", "shape": "mesh",
+                 "file": "imported.stl"},
+                {"name": "hole", "op": "subtract", "shape": "cylinder",
+                 "radius": 3, "height": 20, "position": [0, 0, 4]},
+            ]}
+            report, _ = build_report(spec, base_dir=tmp)
+            self.assertTrue(report["ok"], report["issues"])
+            self.assertEqual(report["stats"]["dimensions_mm"][:2],
+                             [16, 16])
+            missing = {"parts": [{"name": "x", "shape": "mesh",
+                                  "file": "nope.stl"}]}
+            report, _ = build_report(missing, base_dir=tmp)
+            self.assertIn("MESH_FILE_MISSING",
+                          {i["code"] for i in report["issues"]})
+
+    def test_material_preset_and_centre_of_mass(self):
+        spec = {"name": "heavy", "material": {"name": "STEEL"},
+                "parts": [box("a", (10, 10, 10), (0, 0, 5))]}
+        report, _ = build_report(spec)
+        estimate = report["stats"]["material_estimate"]
+        self.assertAlmostEqual(estimate["mass_g_solid"], 7.85, places=2)
+        self.assertEqual(report["stats"]["centre_of_mass_mm"],
+                         [0, 0, 5])
+
+    def test_mcp_tools(self):
+        from agentcad.server import call_tool, handle_mcp_message
+        listed = handle_mcp_message(
+            {"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+        names = {t["name"] for t in listed["result"]["tools"]}
+        self.assertIn("agentcad_build", names)
+        self.assertIn("shapes", call_tool("agentcad_capabilities", {}))
+        result = call_tool("agentcad_build", {"spec": {
+            "name": "mcp", "parts": [box()]}})
+        self.assertTrue(result["ok"], result["issues"])
+        called = handle_mcp_message({
+            "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+            "params": {"name": "agentcad_validate",
+                       "arguments": {"spec": {"parts": []}}}})
+        payload = json.loads(called["result"]["content"][0]["text"])
+        self.assertFalse(payload["ok"])
+
+    def test_http_api(self):
+        import threading
+        import urllib.request
+        from agentcad.server import make_http_server
+        server = make_http_server(port=0)
+        thread = threading.Thread(target=server.serve_forever,
+                                  daemon=True)
+        thread.start()
+        try:
+            port = server.server_address[1]
+            with urllib.request.urlopen(
+                    f"http://127.0.0.1:{port}/capabilities",
+                    timeout=5) as response:
+                caps = json.load(response)
+            self.assertIn("gear", caps["shapes"])
+            request = urllib.request.Request(
+                f"http://127.0.0.1:{port}/validate",
+                data=json.dumps({"spec": {"parts": [box()]}}).encode(),
+                headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(request, timeout=5) as response:
+                self.assertTrue(json.load(response)["ok"])
+        finally:
+            server.shutdown()
+
+    def test_cli_formats_and_split(self):
+        from agentcad import get_template
+        spec = get_template("cart")
+        spec["split_components"] = True
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_path = os.path.join(tmp, "cart.json")
+            with open(spec_path, "w") as fh:
+                json.dump(spec, fh)
+            out = os.path.join(tmp, "out")
+            rc = main(["build", spec_path, "-o", out,
+                       "--formats", "stl,glb,ply"])
+            self.assertEqual(rc, 0)
+            for name in ("cart.stl", "cart.glb", "cart.ply",
+                         "cart-preview.svg", "report.json",
+                         "wheel-front-1.stl"):
+                self.assertTrue(os.path.exists(os.path.join(out, name)),
+                                name)
+            with open(os.path.join(out, "cart-preview.svg")) as fh:
+                self.assertIn("iso", fh.read())
+
+    def test_new_templates_validate(self):
+        from agentcad import get_template, list_templates, prepare_spec
+        for name in list_templates():
+            prepared, issues = prepare_spec(get_template(name))
+            self.assertEqual(issues, [], name)
+            self.assertEqual(validate_spec(prepared), [], name)
+
+
+if __name__ == "__main__":
+    unittest.main()
