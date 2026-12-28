@@ -19,18 +19,47 @@ It is plain Python with no extra libraries to install. If an agent can
 run Python, it can run this. Agents that cannot run code can still use
 it through the built in MCP tool server or the local HTTP API.
 
-## Try it
+## Get it (read this first)
+
+There is an unrelated tool on PyPI also called `agentcad`. It is not
+this one. Do not run `pip install agentcad`, and do not run a bare
+`agentcad` command. If `--help` shows commands like `account`,
+`cloud`, or `check-spec`, you have the wrong tool. Uninstall it with
+`pip uninstall agentcad` and use the commands below instead.
+
+This project is only on GitHub. Clone it and run it from the clone.
+The Python package is called `agentcad_forge` on purpose, so it
+cannot collide with that other tool:
 
 ```bash
-python3 -m agentcad capabilities
-python3 -m agentcad build examples/bracket.json -o out/
-python3 -m agentcad build examples/cart.json -o out/
-python3 -m agentcad build examples/crate.json -o out/
-python3 -m agentcad validate examples/gear.json
-python3 -m agentcad photo-check examples/photo-reference.json
-python3 -m agentcad templates
-python3 -m agentcad templates gear
-python3 -m agentcad inspect out/bracket.stl
+git clone https://github.com/open-n-create/AgentCAD.git
+cd AgentCAD
+python3 -m agentcad_forge capabilities
+```
+
+No install step is needed. It is pure Python with no dependencies.
+If you want a command you can run from anywhere, install from your
+clone (never from PyPI) and use the `agentcad-forge` command:
+
+```bash
+pip install .
+agentcad-forge capabilities
+```
+
+## Try it
+
+From inside the clone:
+
+```bash
+python3 -m agentcad_forge capabilities
+python3 -m agentcad_forge build examples/bracket.json -o out/
+python3 -m agentcad_forge build examples/cart.json -o out/
+python3 -m agentcad_forge build examples/crate.json -o out/
+python3 -m agentcad_forge validate examples/gear.json
+python3 -m agentcad_forge photo-check examples/photo-reference.json
+python3 -m agentcad_forge templates
+python3 -m agentcad_forge templates gear
+python3 -m agentcad_forge inspect out/bracket.stl
 ```
 
 Start with `capabilities`. It prints everything AgentCAD can do as
@@ -111,7 +140,7 @@ The newer ones cover most of what agents used to fake badly:
   agent can cut holes in a model it already has.
 
 Every shape works with `add`, `subtract`, and `intersect`. Run
-`agentcad capabilities` for the fields and an example of each one.
+`python3 -m agentcad_forge capabilities` for the fields and an example of each one.
 
 ## Modifiers
 
@@ -216,7 +245,7 @@ working models you can copy and change: `bracket`, `enclosure`,
 `knob`, `spacer`, `gear`, `sign`, `vase`, `pipe`, `bolt`, `spring`,
 `crate` for games, and `cart` for assemblies.
 
-Run `python3 -m agentcad templates gear` to print one, then edit the
+Run `python3 -m agentcad_forge templates gear` to print one, then edit the
 numbers.
 
 ## Using photos of a real object
@@ -281,12 +310,12 @@ before printing it, wherever the model came from.
 
 ## For agents: MCP and HTTP
 
-`python3 -m agentcad mcp` runs a tool server over stdio for agent
-harnesses that speak MCP. The tools are `agentcad_capabilities`,
-`agentcad_validate`, `agentcad_build`, `agentcad_templates`,
-`agentcad_inspect`, and `agentcad_photo_check`.
+`python3 -m agentcad_forge mcp` runs a tool server over stdio for agent
+harnesses that speak MCP. The tools are `agentcad_forge_capabilities`,
+`agentcad_forge_validate`, `agentcad_forge_build`, `agentcad_forge_templates`,
+`agentcad_forge_inspect`, and `agentcad_forge_photo_check`.
 
-`python3 -m agentcad serve` runs a small HTTP JSON API on your own
+`python3 -m agentcad_forge serve` runs a small HTTP JSON API on your own
 machine: `GET /capabilities`, `GET /templates`, `POST /validate`,
 `POST /build`, `POST /inspect`, and `POST /photo-check`. It binds to
 127.0.0.1 by default. Keep it that way unless you know why you are
@@ -305,7 +334,7 @@ validate, build, read `report.json`, fix the named part, rebuild.
 ## Using it from Python
 
 ```python
-from agentcad import build_report, capabilities, get_template
+from agentcad_forge import build_report, capabilities, get_template
 
 print(capabilities()["shapes"]["gear"]["example"])
 report, mesh = build_report(get_template("cart"))

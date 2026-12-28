@@ -423,7 +423,7 @@
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Parts in millimetres (or the stated units), Z up. Run agentcad capabilities for examples of every shape.",
+  "description": "Parts in millimetres (or the stated units), Z up. Run python3 -m agentcad_forge capabilities for examples of every shape.",
   "properties": {
     "assembly": {
       "items": {

@@ -23,36 +23,51 @@ Pick the first route that works in your environment.
 
 AgentCAD is pure Python 3.10 or newer with no dependencies.
 
+Warning, name collision: there is an unrelated tool on PyPI called
+`agentcad`. It is not this project. Never run `pip install agentcad`
+and never run a bare `agentcad` command. If `agentcad --help` shows
+commands like `account`, `cloud`, `check-spec`, or `subscribe`, you
+installed the wrong tool. Fix it with `pip uninstall agentcad`, then
+use the exact commands below. This project lives only on GitHub, and
+its Python package is named `agentcad_forge` so the two cannot mix.
+
+Clone it and run it from inside the clone:
+
 ```bash
-git clone https://github.com/open-n-create/AgentCAD
+git clone https://github.com/open-n-create/AgentCAD.git
 cd AgentCAD
-python3 -m agentcad capabilities
+python3 -m agentcad_forge capabilities
 ```
 
-No install step is needed from the repo folder. If you want the
-`agentcad` command everywhere:
+That last command should print JSON listing shapes like `gear`,
+`thread`, and `sweep`. If it prints a help menu instead, stop. You
+are running the wrong tool.
+
+No install step is needed from the repo folder. If you want a
+command everywhere, install from your clone only (never PyPI) and
+use the `agentcad-forge` command:
 
 ```bash
 pip install .
-agentcad capabilities
+agentcad-forge capabilities
 ```
 
 ### Route 2: you speak MCP
 
 ```bash
-python3 -m agentcad mcp
+python3 -m agentcad_forge mcp
 ```
 
 That runs a stdio MCP tool server with these tools:
-`agentcad_capabilities`, `agentcad_validate`, `agentcad_build`,
-`agentcad_templates`, `agentcad_inspect`, and
-`agentcad_photo_check`. Point your harness at that command as an MCP
+`agentcad_forge_capabilities`, `agentcad_forge_validate`, `agentcad_forge_build`,
+`agentcad_forge_templates`, `agentcad_forge_inspect`, and
+`agentcad_forge_photo_check`. Point your harness at that command as an MCP
 server. The tools take the same JSON specs described below.
 
 ### Route 3: HTTP only
 
 ```bash
-python3 -m agentcad serve --port 8765
+python3 -m agentcad_forge serve --port 8765
 ```
 
 Endpoints: `GET /capabilities`, `GET /templates`, `POST /validate`,
@@ -73,21 +88,21 @@ build report exists.
 Follow this order every time. Skipping step 1 is the number one cause
 of failed attempts.
 
-1. **Read capabilities first.** Run `python3 -m agentcad capabilities`
+1. **Read capabilities first.** Run `python3 -m agentcad_forge capabilities`
    (or the MCP/HTTP equivalent). It lists every shape with a working
    example part, every field, every export format, and the honest
    limits. Copy field names from there. Do not guess them from memory
    of other CAD tools.
 2. **Start from a template when one is close.** Run
-   `python3 -m agentcad templates` to list them (bracket, enclosure,
+   `python3 -m agentcad_forge templates` to list them (bracket, enclosure,
    knob, spacer, gear, sign, vase, pipe, bolt, spring, crate, cart),
-   then `python3 -m agentcad templates gear` to print one and edit the
+   then `python3 -m agentcad_forge templates gear` to print one and edit the
    numbers. A working template beats a blank page.
 3. **Write the spec.** One JSON file. Named parts, real sizes, in
    order. See the spec rules below.
-4. **Validate before you build.** `python3 -m agentcad validate spec.json`
+4. **Validate before you build.** `python3 -m agentcad_forge validate spec.json`
    catches spec mistakes fast, without building geometry.
-5. **Build.** `python3 -m agentcad build spec.json -o out/`
+5. **Build.** `python3 -m agentcad_forge build spec.json -o out/`
    Exit code 0 means the model passed. Exit code 2 means the model has
    problems. Exit code 1 means something failed before checking, like
    a missing file.
@@ -182,7 +197,7 @@ becoming a failed print.
    measurements (length, width, height) lock the model down. A ruler
    or coin in frame works as a scale reference.
 3. Write the reference into the spec under `reference`, or as its own
-   file checked with `python3 -m agentcad photo-check reference.json`.
+   file checked with `python3 -m agentcad_forge photo-check reference.json`.
    Include photo paths with view labels, measurements with axis and
    confidence, and a feature list in plain words ("angled back rest",
    "cable slot at the rear").
@@ -254,7 +269,7 @@ in the report. They are written to be acted on directly.
 ## Checking a model you already have
 
 ```bash
-python3 -m agentcad inspect model.stl
+python3 -m agentcad_forge inspect model.stl
 ```
 
 This reads STL, OBJ, and ASCII PLY files from any tool and reports
