@@ -1,0 +1,127 @@
+{
+  "name": "phone-stand",
+  "parts": [
+    {
+      "name": "base",
+      "op": "add",
+      "position": [
+        0,
+        0,
+        3
+      ],
+      "radius": 3,
+      "shape": "rounded_box",
+      "size": [
+        80,
+        70,
+        6
+      ]
+    },
+    {
+      "name": "back-rest",
+      "op": "add",
+      "position": [
+        0,
+        24,
+        47
+      ],
+      "rotation_deg": [
+        -18,
+        0,
+        0
+      ],
+      "shape": "box",
+      "size": [
+        80,
+        6,
+        95
+      ]
+    },
+    {
+      "name": "lip",
+      "op": "add",
+      "position": [
+        0,
+        -28,
+        7
+      ],
+      "shape": "box",
+      "size": [
+        80,
+        8,
+        14
+      ]
+    },
+    {
+      "name": "cable-slot",
+      "op": "subtract",
+      "position": [
+        0,
+        0,
+        2
+      ],
+      "shape": "box",
+      "size": [
+        16,
+        74,
+        8
+      ]
+    }
+  ],
+  "printer": {
+    "bed_mm": [
+      220,
+      220,
+      250
+    ],
+    "min_wall_mm": 1.2,
+    "nozzle_mm": 0.4
+  },
+  "reference": {
+    "features": [
+      "angled back rest",
+      "front lip holds phone",
+      "cable slot in base"
+    ],
+    "measurements": [
+      {
+        "axis": "x",
+        "confidence": 0.95,
+        "name": "width",
+        "source": "manual",
+        "value_mm": 80
+      },
+      {
+        "axis": "y",
+        "confidence": 0.95,
+        "name": "depth",
+        "source": "manual",
+        "value_mm": 76
+      },
+      {
+        "axis": "z",
+        "confidence": 0.8,
+        "name": "height",
+        "source": "photo",
+        "value_mm": 93
+      }
+    ],
+    "photos": [
+      {
+        "path": "photos/stand-front.jpg",
+        "scale_reference": {
+          "length_mm": 100,
+          "pixel_length": 812,
+          "type": "ruler"
+        },
+        "view": "front"
+      },
+      {
+        "path": "photos/stand-side.jpg",
+        "view": "side"
+      }
+    ]
+  },
+  "target": "print",
+  "units": "mm"
+}

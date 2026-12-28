@@ -1,0 +1,145 @@
+{
+  "$defs": {
+    "part": {
+      "properties": {
+        "height": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "major_radius": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "minor_radius": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "op": {
+          "default": "add",
+          "enum": [
+            "add",
+            "subtract",
+            "intersect"
+          ]
+        },
+        "position": {
+          "$ref": "#/$defs/vec3",
+          "description": "part centre, mm, Z-up"
+        },
+        "radius": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "radius_bottom": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "radius_top": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "rotation_deg": {
+          "$ref": "#/$defs/vec3",
+          "description": "Euler XYZ degrees"
+        },
+        "segments": {
+          "maximum": 256,
+          "minimum": 8,
+          "type": "integer"
+        },
+        "shape": {
+          "enum": [
+            "box",
+            "rounded_box",
+            "cylinder",
+            "cone",
+            "sphere",
+            "capsule",
+            "torus",
+            "wedge"
+          ]
+        },
+        "size": {
+          "$ref": "#/$defs/vec3"
+        }
+      },
+      "required": [
+        "name",
+        "shape"
+      ],
+      "type": "object"
+    },
+    "vec3": {
+      "items": {
+        "type": "number"
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "type": "array"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "dimension_tolerance_mm": {
+      "default": 0.5,
+      "type": "number"
+    },
+    "expected_dimensions_mm": {
+      "$ref": "#/$defs/vec3"
+    },
+    "name": {
+      "type": "string"
+    },
+    "parts": {
+      "items": {
+        "$ref": "#/$defs/part"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "printer": {
+      "properties": {
+        "bed_mm": {
+          "$ref": "#/$defs/vec3"
+        },
+        "min_wall_mm": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "nozzle_mm": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "reference": {
+      "$ref": "photo-reference.schema.json"
+    },
+    "resolution_mm": {
+      "description": "CSG surface resolution; smaller is finer and slower",
+      "maximum": 5,
+      "minimum": 0.1,
+      "type": "number"
+    },
+    "target": {
+      "default": "print",
+      "enum": [
+        "print",
+        "game"
+      ]
+    },
+    "units": {
+      "const": "mm"
+    }
+  },
+  "required": [
+    "parts"
+  ],
+  "title": "AgentCAD model spec",
+  "type": "object"
+}

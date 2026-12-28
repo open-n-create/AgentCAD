@@ -1,0 +1,49 @@
+{
+  "features": [
+    "rounded corners",
+    "camera bump top-left",
+    "buttons on right edge"
+  ],
+  "measurements": [
+    {
+      "axis": "x",
+      "confidence": 0.98,
+      "name": "length",
+      "source": "manual",
+      "value_mm": 160
+    },
+    {
+      "axis": "y",
+      "confidence": 0.98,
+      "name": "width",
+      "source": "manual",
+      "value_mm": 75
+    },
+    {
+      "axis": "z",
+      "confidence": 0.75,
+      "name": "thickness",
+      "source": "photo",
+      "value_mm": 9
+    }
+  ],
+  "photos": [
+    {
+      "path": "photos/object-front.jpg",
+      "scale_reference": {
+        "length_mm": 26.5,
+        "pixel_length": 210,
+        "type": "coin"
+      },
+      "view": "front"
+    },
+    {
+      "path": "photos/object-side.jpg",
+      "view": "side"
+    },
+    {
+      "path": "photos/object-top.jpg",
+      "view": "top"
+    }
+  ]
+}

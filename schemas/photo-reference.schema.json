@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AgentCAD photo reference",
+  "description": "What a vision agent extracts from reference photos. AgentCAD validates scale and consistency; it does no computer vision itself. Photos alone cannot set scale: at least one real measurement is required.",
+  "type": "object",
+  "required": [
+    "photos",
+    "measurements"
+  ],
+  "properties": {
+    "photos": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "view"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "view": {
+            "enum": [
+              "front",
+              "back",
+              "left",
+              "right",
+              "side",
+              "top",
+              "bottom",
+              "iso"
+            ]
+          },
+          "scale_reference": {
+            "type": "object",
+            "required": [
+              "length_mm",
+              "pixel_length"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "description": "ruler, coin, known object..."
+              },
+              "length_mm": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "pixel_length": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          }
+        }
+      },
+      "measurements": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "object",
+          "required": [
+            "name",
+            "value_mm"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "value_mm": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "axis": {
+              "enum": [
+                "x",
+                "y",
+                "z"
+              ]
+            },
+            "source": {
+              "enum": [
+                "manual",
+                "photo"
+              ]
+            },
+            "confidence": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        }
+      },
+      "features": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "free-text features the agent saw: rounded corners, camera bump, buttons..."
+      }
+    }
+  }
+}

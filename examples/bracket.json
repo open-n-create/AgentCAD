@@ -1,0 +1,62 @@
+{
+  "expected_dimensions_mm": [
+    60,
+    40,
+    4
+  ],
+  "name": "bracket",
+  "parts": [
+    {
+      "name": "plate",
+      "op": "add",
+      "position": [
+        0,
+        0,
+        2
+      ],
+      "radius": 2,
+      "shape": "rounded_box",
+      "size": [
+        60,
+        40,
+        4
+      ]
+    },
+    {
+      "height": 10,
+      "name": "hole-left",
+      "op": "subtract",
+      "position": [
+        -20,
+        0,
+        2
+      ],
+      "radius": 2.5,
+      "shape": "cylinder"
+    },
+    {
+      "height": 10,
+      "name": "hole-right",
+      "op": "subtract",
+      "position": [
+        20,
+        0,
+        2
+      ],
+      "radius": 2.5,
+      "shape": "cylinder"
+    }
+  ],
+  "printer": {
+    "bed_mm": [
+      220,
+      220,
+      250
+    ],
+    "min_wall_mm": 1.2,
+    "nozzle_mm": 0.4
+  },
+  "resolution_mm": 0.8,
+  "target": "print",
+  "units": "mm"
+}

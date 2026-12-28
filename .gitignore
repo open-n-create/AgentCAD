@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+out/
+*.stl
+*.obj
+*-preview.svg
+report.json
