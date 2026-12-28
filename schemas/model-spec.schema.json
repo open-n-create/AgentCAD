@@ -6,6 +6,10 @@
           "exclusiveMinimum": 0,
           "type": "number"
         },
+        "inner_radius": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
         "major_radius": {
           "exclusiveMinimum": 0,
           "type": "number"
@@ -26,6 +30,10 @@
             "intersect"
           ]
         },
+        "outer_radius": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
         "position": {
           "$ref": "#/$defs/vec3",
           "description": "part centre, mm, Z-up"
@@ -41,6 +49,23 @@
         "radius_top": {
           "minimum": 0,
           "type": "number"
+        },
+        "repeat": {
+          "properties": {
+            "count": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "spacing": {
+              "$ref": "#/$defs/vec3"
+            }
+          },
+          "required": [
+            "count",
+            "spacing"
+          ],
+          "type": "object"
         },
         "rotation_deg": {
           "$ref": "#/$defs/vec3",
@@ -60,7 +85,10 @@
             "sphere",
             "capsule",
             "torus",
-            "wedge"
+            "wedge",
+            "tube",
+            "hex_prism",
+            "pyramid"
           ]
         },
         "size": {
@@ -90,6 +118,26 @@
     },
     "expected_dimensions_mm": {
       "$ref": "#/$defs/vec3"
+    },
+    "material": {
+      "properties": {
+        "density_g_cm3": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "filament_diameter_mm": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "name": {
+          "type": "string"
+        },
+        "price_per_kg": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        }
+      },
+      "type": "object"
     },
     "name": {
       "type": "string"

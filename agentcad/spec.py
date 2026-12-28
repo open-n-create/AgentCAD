@@ -22,6 +22,9 @@ SHAPE_FIELDS: dict[str, tuple[str, ...]] = {
     "capsule": ("radius", "height"),
     "torus": ("major_radius", "minor_radius"),
     "wedge": ("size",),
+    "tube": ("outer_radius", "inner_radius", "height"),
+    "hex_prism": ("radius", "height"),
+    "pyramid": ("size",),
 }
 
 
@@ -130,6 +133,42 @@ def validate_spec(spec: object) -> list[dict]:
             issues.append(issue("DIMENSION_INVALID", "error", path + ".minor_radius",
                                 "minor_radius must be smaller than major_radius",
                                 "increase major_radius or reduce minor_radius"))
+        if shape == "tube" and _is_number(part.get("outer_radius")) \
+                and _is_number(part.get("inner_radius")) \
+                and float(part["inner_radius"]) >= float(part["outer_radius"]):
+            issues.append(issue(
+                "DIMENSION_INVALID", "error", path + ".inner_radius",
+                "inner_radius must be smaller than outer_radius",
+                "the wall is outer_radius minus inner_radius; "
+                "for a solid rod use cylinder instead"))
+        if "repeat" in part:
+            repeat = part["repeat"]
+            if not isinstance(repeat, dict):
+                issues.append(issue(
+                    "REPEAT_INVALID", "error", path + ".repeat",
+                    "repeat must be an object",
+                    "{\"count\": 4, \"spacing\": [20, 0, 0]}"))
+            else:
+                count = repeat.get("count")
+                if not isinstance(count, int) or isinstance(count, bool) \
+                        or not 1 <= count <= 100:
+                    issues.append(issue(
+                        "REPEAT_INVALID", "error", path + ".repeat.count",
+                        "repeat count must be an integer from 1 to 100",
+                        "how many copies, including the first one"))
+                spacing = repeat.get("spacing", (0, 0, 0))
+                if not _is_vec3(spacing):
+                    issues.append(issue(
+                        "REPEAT_INVALID", "error", path + ".repeat.spacing",
+                        "repeat spacing must be [x, y, z] numbers in mm",
+                        "offset added for each next copy"))
+                elif isinstance(count, int) and count > 1 \
+                        and all(float(v) == 0 for v in spacing):
+                    issues.append(issue(
+                        "REPEAT_INVALID", "error", path + ".repeat.spacing",
+                        "repeat spacing is zero, so every copy lands in "
+                        "the same place",
+                        "give the offset between copies, e.g. [20, 0, 0]"))
         for vec_field in ("position", "rotation_deg"):
             if vec_field in part and not _is_vec3(part[vec_field]):
                 issues.append(issue("VECTOR_INVALID", "error", f"{path}.{vec_field}",
@@ -166,6 +205,23 @@ def validate_spec(spec: object) -> list[dict]:
                                      or float(printer[f]) <= 0):
                     issues.append(issue("PRINTER_INVALID", "error", f"$.printer.{f}",
                                         f"{f} must be a number > 0", "millimetres"))
+    material = spec.get("material")
+    if material is not None:
+        if not isinstance(material, dict):
+            issues.append(issue(
+                "MATERIAL_INVALID", "error", "$.material",
+                "material must be an object",
+                "{\"name\": \"PLA\", \"density_g_cm3\": 1.24, "
+                "\"filament_diameter_mm\": 1.75, \"price_per_kg\": 25}"))
+        else:
+            for f in ("density_g_cm3", "filament_diameter_mm",
+                      "price_per_kg"):
+                if f in material and (not _is_number(material[f])
+                                      or float(material[f]) <= 0):
+                    issues.append(issue(
+                        "MATERIAL_INVALID", "error", f"$.material.{f}",
+                        f"{f} must be a number above 0",
+                        "used for the mass and filament estimate"))
     expected = spec.get("expected_dimensions_mm")
     if expected is not None and not _is_vec3(expected):
         issues.append(issue("EXPECTED_DIMS_INVALID", "error",

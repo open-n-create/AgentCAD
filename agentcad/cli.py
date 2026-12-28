@@ -16,11 +16,12 @@ import json
 import os
 import sys
 
-from .analysis import analyse
-from .export import write_obj, write_stl
-from .geometry import build_mesh
+from .analysis import analyse, mesh_stats
+from .export import read_stl, write_3mf, write_obj, write_stl
+from .geometry import build_mesh, expand_parts
 from .preview import preview_metadata, write_preview_svg
 from .spec import photo_scale_summary, validate_photo_reference, validate_spec
+from .templates import get_template, list_templates
 
 
 def _load_json(path: str):
@@ -52,7 +53,9 @@ def build_report(spec: dict) -> tuple[dict, object | None]:
             spec = {**spec,
                     "expected_dimensions_mm": summary["expected_dimensions_mm"]}
     mesh, method = build_mesh(spec["parts"], spec.get("resolution_mm"))
-    stats, analysis_issues = analyse(spec, mesh, method)
+    # Analyse the expanded part list so repeat copies are counted too.
+    effective = {**spec, "parts": expand_parts(spec["parts"])}
+    stats, analysis_issues = analyse(effective, mesh, method)
     issues.extend(analysis_issues)
     report["stats"] = stats
     report["preview"] = preview_metadata(mesh)
@@ -88,11 +91,13 @@ def cmd_build(args) -> int:
         target = spec.get("target", "print") if isinstance(spec, dict) else "print"
         stl = os.path.join(args.out, f"{name}.stl")
         obj = os.path.join(args.out, f"{name}.obj")
+        mf = os.path.join(args.out, f"{name}.3mf")
         svg = os.path.join(args.out, f"{name}-preview.svg")
         write_stl(mesh, stl, target, name)
         write_obj(mesh, obj, target, name)
+        write_3mf(mesh, mf, target, name)
         write_preview_svg(mesh, svg, name)
-        written = [stl, obj, svg]
+        written = [stl, obj, mf, svg]
     report["files"] = written
     report_path = os.path.join(args.out, "report.json")
     with open(report_path, "w", encoding="utf-8") as fh:
@@ -107,6 +112,29 @@ def cmd_build(args) -> int:
     }
     print(json.dumps(summary, indent=2))
     return 0 if report["ok"] else 2
+
+
+def cmd_templates(args) -> int:
+    if args.name:
+        try:
+            print(json.dumps(get_template(args.name), indent=2))
+        except KeyError:
+            print(json.dumps(
+                {"ok": False,
+                 "error": f"unknown template {args.name!r}",
+                 "templates": list_templates()}), file=sys.stderr)
+            return 1
+    else:
+        print(json.dumps({"templates": list_templates()}, indent=2))
+    return 0
+
+
+def cmd_inspect(args) -> int:
+    mesh = read_stl(args.stl)
+    stats = mesh_stats(mesh)
+    print(json.dumps({"ok": stats["watertight"], "file": args.stl,
+                      "stats": stats}, indent=2))
+    return 0 if stats["watertight"] else 2
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -124,10 +152,18 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("photo-check", help="check a photo reference file")
     p.add_argument("reference")
     p.set_defaults(func=cmd_photo_check)
+    p = sub.add_parser("templates",
+                       help="list starter specs, or print one to edit")
+    p.add_argument("name", nargs="?", default=None)
+    p.set_defaults(func=cmd_templates)
+    p = sub.add_parser("inspect",
+                       help="check an existing STL file (size, watertight)")
+    p.add_argument("stl")
+    p.set_defaults(func=cmd_inspect)
     args = parser.parse_args(argv)
     try:
         return args.func(args)
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}), file=sys.stderr)
         return 1
 

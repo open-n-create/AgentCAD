@@ -69,8 +69,13 @@ def overhang_fraction(mesh: Mesh) -> float:
 
 def _part_min_feature(part: dict) -> float | None:
     shape = part["shape"]
-    if shape in ("box", "rounded_box", "wedge"):
+    if shape in ("box", "rounded_box", "wedge", "pyramid"):
         return min(float(v) for v in part["size"])
+    if shape == "tube":
+        wall = float(part["outer_radius"]) - float(part["inner_radius"])
+        return min(wall, float(part["height"]))
+    if shape == "hex_prism":
+        return min(2 * float(part["radius"]), float(part["height"]))
     if shape in ("cylinder", "sphere", "capsule"):
         return min(2 * float(part["radius"]),
                    float(part.get("height", 2 * float(part["radius"]))))
@@ -155,6 +160,26 @@ def analyse(spec: dict, mesh: Mesh, method: str) -> tuple[dict, list[dict]]:
                 f"model bottom is at z={lo_z}mm, not z=0",
                 "shift parts down so the bottom sits at z=0, or let the "
                 "slicer drop it (floating parts will fail)"))
+    if target == "print":
+        # Solid volume estimate. A real print with infill uses less, so
+        # treat this as an upper bound, not a slicer quote.
+        material = spec.get("material") or {}
+        density = float(material.get("density_g_cm3", 1.24))
+        filament_d = float(material.get("filament_diameter_mm", 1.75))
+        mass_g = stats["volume_mm3"] / 1000.0 * density
+        filament_area = math.pi * (filament_d / 2) ** 2
+        estimate = {
+            "material": material.get("name", "PLA"),
+            "density_g_cm3": density,
+            "mass_g_solid": round(mass_g, 2),
+            "filament_length_m_solid": round(
+                stats["volume_mm3"] / filament_area / 1000.0, 2),
+            "note": "solid volume upper bound; infill prints use less",
+        }
+        if material.get("price_per_kg"):
+            estimate["material_cost_solid"] = round(
+                mass_g / 1000.0 * float(material["price_per_kg"]), 2)
+        stats["material_estimate"] = estimate
     stats["method"] = method
     stats["target"] = target
     if method == "analytic" and len(spec["parts"]) > 1:

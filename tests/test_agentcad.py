@@ -248,3 +248,97 @@ class TestExportAndCli(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestNewFeatures(unittest.TestCase):
+    def test_tube_hex_pyramid_watertight(self):
+        parts = [
+            {"name": "ring", "shape": "tube", "outer_radius": 10,
+             "inner_radius": 4, "height": 8, "position": [0, 0, 4]},
+            {"name": "nut", "shape": "hex_prism", "radius": 8,
+             "height": 6, "position": [30, 0, 3]},
+            {"name": "roof", "shape": "pyramid", "size": [20, 16, 10],
+             "position": [60, 0, 5]},
+        ]
+        for part in parts:
+            mesh, _ = build_mesh([part])
+            stats = mesh_stats(mesh)
+            self.assertTrue(stats["watertight"], part["shape"])
+            self.assertTrue(stats["winding_outward"], part["shape"])
+        ring, _ = build_mesh([parts[0]])
+        expected = math.pi * (100 - 16) * 8
+        self.assertAlmostEqual(mesh_stats(ring)["volume_mm3"],
+                               expected, delta=expected * 0.02)
+
+    def test_tube_and_hex_in_csg(self):
+        spec = {"name": "plate", "parts": [
+            box(size=(40, 30, 4), position=(0, 0, 2)),
+            {"name": "hex-hole", "op": "subtract", "shape": "hex_prism",
+             "radius": 5, "height": 10, "position": [0, 0, 2]},
+        ], "resolution_mm": 1.0}
+        report, mesh = build_report(spec)
+        self.assertTrue(report["ok"], report["issues"])
+        self.assertTrue(report["stats"]["watertight"])
+
+    def test_repeat_expands_and_validates(self):
+        from agentcad import expand_parts
+        part = {"name": "hole", "op": "subtract", "shape": "cylinder",
+                "radius": 2, "height": 10, "position": [-10, 0, 2],
+                "repeat": {"count": 3, "spacing": [10, 0, 0]}}
+        expanded = expand_parts([part])
+        self.assertEqual([p["position"][0] for p in expanded],
+                         [-10, 0, 10])
+        self.assertEqual([p["name"] for p in expanded],
+                         ["hole-1", "hole-2", "hole-3"])
+        bad = {"parts": [box(), {**part, "repeat":
+                                 {"count": 3, "spacing": [0, 0, 0]}}]}
+        codes = [i["code"] for i in validate_spec(bad)]
+        self.assertIn("REPEAT_INVALID", codes)
+
+    def test_tube_wall_validation(self):
+        spec = {"parts": [{"name": "ring", "shape": "tube",
+                           "outer_radius": 5, "inner_radius": 5,
+                           "height": 4, "position": [0, 0, 2]}]}
+        codes = [i["code"] for i in validate_spec(spec)]
+        self.assertIn("DIMENSION_INVALID", codes)
+
+    def test_material_estimate(self):
+        spec = {"name": "block", "material": {
+                    "name": "PETG", "density_g_cm3": 1.27,
+                    "filament_diameter_mm": 1.75, "price_per_kg": 30},
+                "parts": [box(size=(10, 10, 10), position=(0, 0, 5))]}
+        report, _ = build_report(spec)
+        est = report["stats"]["material_estimate"]
+        self.assertEqual(est["material"], "PETG")
+        self.assertAlmostEqual(est["mass_g_solid"], 1.27, places=2)
+        self.assertIn("material_cost_solid", est)
+
+    def test_3mf_and_stl_round_trip(self):
+        import zipfile
+        from agentcad.export import read_stl, write_3mf
+        mesh, _ = build_mesh([box()])
+        with tempfile.TemporaryDirectory() as tmp:
+            mf = os.path.join(tmp, "m.3mf")
+            write_3mf(mesh, mf, "print", "block")
+            with zipfile.ZipFile(mf) as zf:
+                names = zf.namelist()
+                model = zf.read("3D/3dmodel.model").decode()
+            self.assertIn("[Content_Types].xml", names)
+            self.assertIn('unit="millimeter"', model)
+            stl = os.path.join(tmp, "m.stl")
+            write_stl(mesh, stl)
+            back = read_stl(stl)
+            stats = mesh_stats(back)
+            self.assertTrue(stats["watertight"])
+            self.assertEqual(stats["dimensions_mm"], [20, 10, 4])
+            self.assertEqual(main(["inspect", stl]), 0)
+
+    def test_templates_build(self):
+        from agentcad import get_template, list_templates
+        self.assertEqual(list_templates(),
+                         ["bracket", "enclosure", "knob", "spacer"])
+        for name in ("bracket", "knob", "spacer"):
+            report, _ = build_report(get_template(name))
+            self.assertTrue(report["ok"], (name, report["issues"]))
+        # Enclosure is CSG and slower; check the spec at least.
+        self.assertEqual(validate_spec(get_template("enclosure")), [])

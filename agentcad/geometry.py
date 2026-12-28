@@ -308,6 +308,40 @@ def _wedge_mesh(part: dict) -> Mesh:
     return b.mesh
 
 
+def _tube_mesh(part: dict) -> Mesh:
+    """Hollow cylinder (pipe, ring, spacer). Wall is outer minus inner."""
+    outer = float(part["outer_radius"])
+    inner = float(part["inner_radius"])
+    h = float(part["height"])
+    seg = int(part.get("segments", 48))
+    profile = [(inner, -h / 2), (outer, -h / 2), (outer, h / 2),
+               (inner, h / 2), (inner, -h / 2)]
+    return _lathe_mesh(part, profile, seg)
+
+
+def _hex_prism_mesh(part: dict) -> Mesh:
+    """Six sided prism for nuts, bolt heads and knobs. radius is the
+    distance from centre to a corner."""
+    r, h = float(part["radius"]), float(part["height"])
+    return _lathe_mesh(part, [(0, -h / 2), (r, -h / 2), (r, h / 2),
+                              (0, h / 2)], 6)
+
+
+def _pyramid_mesh(part: dict) -> Mesh:
+    """Rectangular pyramid, apex centred over the base."""
+    sx, sy, sz = (s / 2 for s in part["size"])
+    corners = [(-sx, -sy, -sz), (sx, -sy, -sz), (sx, sy, -sz),
+               (-sx, sy, -sz)]
+    apex = (0.0, 0.0, sz)
+    pts = [_transform(part, c) for c in corners]
+    top = _transform(part, apex)
+    b = _Builder()
+    b.quad(pts[0], pts[3], pts[2], pts[1])  # base, normal down
+    for i in range(4):
+        b.tri(pts[i], pts[(i + 1) % 4], top)
+    return b.mesh
+
+
 _BUILDERS = {
     "box": _box_mesh,
     "rounded_box": _rounded_box_mesh,
@@ -317,7 +351,37 @@ _BUILDERS = {
     "capsule": _capsule_mesh,
     "torus": _torus_mesh,
     "wedge": _wedge_mesh,
+    "tube": _tube_mesh,
+    "hex_prism": _hex_prism_mesh,
+    "pyramid": _pyramid_mesh,
 }
+
+
+def expand_parts(parts: list[dict]) -> list[dict]:
+    """Expand repeat blocks into plain parts.
+
+    A part may carry repeat: {count, spacing}. Copy 0 stays where the
+    part is, copy 1 is offset by spacing, and so on. This saves an agent
+    from writing out ten identical screw holes by hand and getting one
+    of them wrong.
+    """
+    expanded: list[dict] = []
+    for part in parts:
+        repeat = part.get("repeat")
+        if not isinstance(repeat, dict):
+            expanded.append(part)
+            continue
+        count = int(repeat.get("count", 1))
+        spacing = repeat.get("spacing", (0, 0, 0))
+        base = tuple(part.get("position", (0, 0, 0)))
+        for i in range(count):
+            copy = {k: v for k, v in part.items() if k != "repeat"}
+            copy["name"] = f"{part.get('name', 'part')}-{i + 1}" if count > 1 \
+                else part.get("name", "part")
+            copy["position"] = [base[j] + float(spacing[j]) * i
+                                for j in range(3)]
+            expanded.append(copy)
+    return expanded
 
 SHAPES = tuple(_BUILDERS)
 
@@ -366,6 +430,30 @@ def _sdf_local(part: dict, p: Vec) -> float:
         cap = abs(z) - h / 2
         slope = math.hypot(h, rb - rt) / h if h else 1.0
         return max(radial / slope, cap)
+    if shape == "tube":
+        outer = float(part["outer_radius"])
+        inner = float(part["inner_radius"])
+        h = float(part["height"]) / 2
+        radial = math.hypot(x, y)
+        # Distance to the rectangular ring cross section.
+        dx = max(inner - radial, radial - outer)
+        dz = abs(z) - h
+        return min(max(dx, dz), 0.0) + math.hypot(max(dx, 0), max(dz, 0))
+    if shape == "hex_prism":
+        r = float(part["radius"])
+        h = float(part["height"]) / 2
+        # Hexagon with a corner on +x, matching the analytic mesh.
+        px, py = abs(x), abs(y)
+        hex_d = max(px * 0.8660254 + py * 0.5, py) - r * 0.8660254
+        dz = abs(z) - h
+        return min(max(hex_d, dz), 0.0) + math.hypot(max(hex_d, 0),
+                                                      max(dz, 0))
+    if shape == "pyramid":
+        sx, sy, sz = (s / 2 for s in part["size"])
+        # Approximate: three planes (base and the two sloping pairs).
+        side_x = (abs(x) / sx + z / (2 * sz) - 0.5) * sx if sx else 0.0
+        side_y = (abs(y) / sy + z / (2 * sz) - 0.5) * sy if sy else 0.0
+        return max(-z - sz, side_x, side_y)
     if shape == "wedge":
         sx, sy, sz = (s / 2 for s in part["size"])
         # Half-planes: bottom, back, hypotenuse from (sx,-sz) to (-sx,sz)
@@ -512,6 +600,7 @@ def csg_mesh(parts: list[dict], resolution_mm: float) -> Mesh:
 
 def build_mesh(parts: list[dict], resolution_mm: float | None = None) -> tuple[Mesh, str]:
     """Returns (mesh, method) where method is 'analytic' or 'sdf-csg'."""
+    parts = expand_parts(parts)
     if any(p.get("op", "add") != "add" for p in parts):
         if resolution_mm is None:
             lo = [float("inf")] * 3
